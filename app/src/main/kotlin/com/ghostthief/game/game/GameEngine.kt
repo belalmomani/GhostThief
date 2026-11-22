@@ -114,6 +114,9 @@ class GameEngine(
     /** مركبة الشرطة الحالية (المختارة من المرآب إن كانت مفتوحة). */
     var vehicle: VehicleSpec = Vehicles.byId("default"); private set
     val policeActive: Boolean get() = policeMode
+    /** هل يركب الحرامي/الشرطي دراجة (مشتراة ومفعّلة)؟ على هاتف الضيف تأتي من لقطة المضيف. */
+    var thiefBike = false; private set
+    var policeBike = false; private set
     private var policeDown = false
     private var policePlaced = false
 
@@ -149,12 +152,13 @@ class GameEngine(
         i[NetIdx.I_POLICE_ACTIVE] = if (policeActive) 1 else 0; i[NetIdx.I_TWO_PLAYER] = if (twoPlayer) 1 else 0
         i[NetIdx.I_JAIL_REMAINING_MS] = jail.remainingMillis().coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         i[NetIdx.I_JAIL_ACTIVE] = if (jail.isJailed) 1 else 0
+        i[NetIdx.I_THIEF_BIKE] = if (thiefBike) 1 else 0; i[NetIdx.I_POLICE_BIKE] = if (policeBike) 1 else 0
         return Packet.Snapshot(f, i, vehicle.id)
     }
 
     /** يطبّق لقطة قادمة من المضيف (على هاتف الضيف). الأحجام تُحسب محلياً، والمواضع كنسب من الساحة. */
     fun applyRemoteSnapshot(s: Packet.Snapshot) {
-        if (s.f.size < NetIdx.F_COUNT || s.i.size < NetIdx.I_COUNT) return
+        if (s.f.size < NetIdx.F_COUNT || s.i.size < NetIdx.I_REQUIRED) return
         brain.applyRemote(s.f, s.i); squad.applyRemote(s.f, s.i)
         jailL = s.f[NetIdx.F_JAIL_FX] * arenaW; jailT = s.f[NetIdx.F_JAIL_FY] * arenaH
         jailPickTime = s.f[NetIdx.F_JAIL_PICK_TIME]; jailClock = s.f[NetIdx.F_JAIL_CLOCK]
@@ -163,6 +167,9 @@ class GameEngine(
         policeMode = s.i[NetIdx.I_POLICE_ACTIVE] == 1; twoPlayer = s.i[NetIdx.I_TWO_PLAYER] == 1
         remoteHideReady = s.i[NetIdx.I_HIDE_READY] == 1; remoteHideCooldown = s.f[NetIdx.F_HIDE_COOLDOWN]
         remoteJailMs = s.i[NetIdx.I_JAIL_REMAINING_MS]; remoteJailActive = s.i[NetIdx.I_JAIL_ACTIVE] == 1
+        // مضيف أقدم لا يرسل خانتي الدراجتين: نفترضهما false
+        thiefBike = s.i.getOrElse(NetIdx.I_THIEF_BIKE) { 0 } == 1
+        policeBike = s.i.getOrElse(NetIdx.I_POLICE_BIKE) { 0 } == 1
         if (vehicle.id != s.vehicle) { vehicle = Vehicles.byId(s.vehicle); applyVehicleSize() }
     }
 
@@ -252,9 +259,13 @@ class GameEngine(
     }
 
     fun applySettings() {
-        brain.config.speedScale = settings.speedPercent / 100f
+        val prog = progress.load()
+        thiefBike = settings.thiefBikeOn && VehicleRules.isUnlocked(VehicleRules.BIKE_THIEF, prog)
+        policeBike = settings.policeBikeOn && VehicleRules.isUnlocked(VehicleRules.BIKE_POLICE, prog)
+        brain.config.speedScale = settings.speedPercent / 100f * (if (thiefBike) BikeTuning.THIEF_SPEED else 1f)
+        squad.speedPx = BikeTuning.FOOT_OFFICER_SPEED * (if (policeBike) BikeTuning.POLICE_SPEED else 1f)
         policeMode = settings.policeMode
-        vehicle = Vehicles.effective(settings.vehicleId, progress.load())
+        vehicle = Vehicles.effective(settings.vehicleId, prog)
         applyVehicleSize()
         brain.hideChance = if (policeActive) 0.2f else 0.45f
         relayoutJail()

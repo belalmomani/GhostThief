@@ -105,6 +105,14 @@ class Settings(private val kv: KeyValueStore) {
         get() = kv.getString("vehicle_id", "default") ?: "default"
         set(v) = kv.put("vehicle_id", v)
 
+    /** ركوب دراجة الحرامي / دراجة الشرطي (بعد شرائهما من المرآب). */
+    var thiefBikeOn: Boolean
+        get() = kv.getBoolean("thief_bike_on", false)
+        set(v) = kv.put("thief_bike_on", v)
+    var policeBikeOn: Boolean
+        get() = kv.getBoolean("police_bike_on", false)
+        set(v) = kv.put("police_bike_on", v)
+
     /** سجل الإعلانات المكافِئة: اليوم، وعددها فيه، وآخر وقت. */
     var adRewardDay: Long
         get() = kv.getLong("ad_reward_day", 0L)

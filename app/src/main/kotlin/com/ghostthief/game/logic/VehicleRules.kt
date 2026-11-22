@@ -20,14 +20,27 @@ object VehicleRules {
         VehicleInfo("atv", 3500), VehicleInfo("sport", 4500), VehicleInfo("heli", 6000)
     )
 
+    // ---- الدراجات (ركوب الحرامي أو الشرطي) ----
+    const val BIKE_POLICE = "bike_police"
+    const val BIKE_THIEF = "bike_thief"
+
+    /**
+     * الدراجات خارج سلسلة المركبات: لا يلزم شراء ما قبلها، لكنها غالية نسبياً (تحتاج لعباً طويلاً).
+     * تُحفظ كإنجاز `veh_bike_...` فتُزامَن مع السحابة وتُستثنى من عدّاد الإنجازات مثل باقي المركبات.
+     */
+    val BIKES = listOf(VehicleInfo(BIKE_POLICE, 3500), VehicleInfo(BIKE_THIEF, 3500))
+
+    fun isBike(id: String) = BIKES.any { it.id == id }
+    private fun info(id: String): VehicleInfo? = ALL.find { it.id == id } ?: BIKES.find { it.id == id }
+
     fun unlockKey(id: String) = "veh_$id"
     fun isVehicleKey(key: String) = key.startsWith("veh_")
 
-    fun price(id: String) = ALL.find { it.id == id }?.price ?: 0
+    fun price(id: String) = info(id)?.price ?: 0
 
     /** مملوكة: الأساسية مجانية، والباقي بعد الشراء. */
     fun isUnlocked(id: String, p: Progress): Boolean {
-        val v = ALL.find { it.id == id } ?: return false
+        val v = info(id) ?: return false
         return v.price == 0 || unlockKey(id) in p.achievements
     }
 
@@ -37,11 +50,13 @@ object VehicleRules {
     }
 
     fun canBuy(id: String, p: Progress): BuyCheck {
-        val i = ALL.indexOfFirst { it.id == id }
-        if (i < 0) return BuyCheck.UNKNOWN
+        val v = info(id) ?: return BuyCheck.UNKNOWN
         if (isUnlocked(id, p)) return BuyCheck.ALREADY_OWNED
-        if (i > 0 && !isUnlocked(ALL[i - 1].id, p)) return BuyCheck.NEED_PREVIOUS
-        return if (p.balance >= ALL[i].price) BuyCheck.OK else BuyCheck.NOT_ENOUGH
+        if (!isBike(id)) {
+            val i = ALL.indexOfFirst { it.id == id }
+            if (i > 0 && !isUnlocked(ALL[i - 1].id, p)) return BuyCheck.NEED_PREVIOUS
+        }
+        return if (p.balance >= v.price) BuyCheck.OK else BuyCheck.NOT_ENOUGH
     }
 
     /** يُنفّذ الشراء إن أمكن ويرجع الناتج الجديد، وإلا null. */
@@ -78,4 +93,17 @@ object RewardPolicy {
 object PlayPoints {
     const val SECONDS_PER_POINT = 30f
     const val MAX_PER_DAY = 60
+}
+
+/** سرعة الدراجات نسبةً للمشي (تناسب حجم الشاشة: أسرع من الركض لكن لا تفلت من الشاشة بسرعة). عدّلها هنا. */
+object BikeTuning {
+    /** سرعة الشرطي الماشي بالبكسل/ثانية (القيمة الافتراضية في PoliceSquad). */
+    const val FOOT_OFFICER_SPEED = 260f
+    /** الحرامي على دراجة: ×1.45 من سرعته المعتادة. */
+    const val THIEF_SPEED = 1.45f
+    /** الشرطي على دراجة: ×1.4، فيلحق بالحرامي الراكب لكن لا يمسكه فوراً. */
+    const val POLICE_SPEED = 1.4f
+    /** نصف قطر العجلة نسبةً لارتفاع الشخصية الواقفة المرسومة. */
+    const val THIEF_WHEEL_RATIO = 0.17f
+    const val POLICE_WHEEL_RATIO = 0.155f
 }

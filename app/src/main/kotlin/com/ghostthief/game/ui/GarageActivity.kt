@@ -13,6 +13,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.ghostthief.game.GhostThiefApp
 import com.ghostthief.game.R
+import com.ghostthief.game.game.BikeKind
+import com.ghostthief.game.game.BikeRenderer
 import com.ghostthief.game.game.VehicleSpec
 import com.ghostthief.game.game.Vehicles
 import com.ghostthief.game.logic.BuyCheck
@@ -94,6 +96,80 @@ class GarageActivity : BaseActivity() {
         list.removeAllViews()
         val equipped = Vehicles.effective(s.vehicleId, p).id
         for (spec in Vehicles.all) list.addView(card(spec, p, equipped, d))
+        bikeSection(p, d)
+    }
+
+    // ---- الدراجات: دراجة للشرطي ودراجة للحرامي (غاليتان قليلاً)، تُشتريان ثم تُركبان أو تُنزَلان ----
+    private fun bikeSection(p: Progress, d: Float) {
+        list.addView(TextView(this).apply {
+            text = getString(R.string.garage_bikes_title); textSize = 20f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF0D47A1.toInt()); setPadding(0, (14 * d).toInt(), 0, (2 * d).toInt())
+        })
+        list.addView(TextView(this).apply {
+            text = getString(R.string.garage_bikes_hint); textSize = 12.5f; setTextColor(0xFF607D8B.toInt()); setPadding(0, 0, 0, (8 * d).toInt())
+        })
+        list.addView(bikeCard(VehicleRules.BIKE_POLICE, BikeKind.POLICE, R.string.bike_police_name, p, app.settings.policeBikeOn, d))
+        list.addView(bikeCard(VehicleRules.BIKE_THIEF, BikeKind.THIEF, R.string.bike_thief_name, p, app.settings.thiefBikeOn, d))
+    }
+
+    private fun bikeCard(id: String, kind: BikeKind, nameRes: Int, p: Progress, on: Boolean, d: Float): View {
+        val owned = VehicleRules.isUnlocked(id, p)
+        val check = VehicleRules.canBuy(id, p)
+        val price = VehicleRules.price(id)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(0xFFFFFFFF.toInt())
+            setPadding((10 * d).toInt(), (8 * d).toInt(), (10 * d).toInt(), (8 * d).toInt())
+        }
+        row.addView(ImageView(this).apply {
+            setImageBitmap(BikeRenderer.preview(this@GarageActivity, kind)); scaleType = ImageView.ScaleType.FIT_CENTER
+            if (!owned) alpha = 0.6f
+        }, LinearLayout.LayoutParams((120 * d).toInt(), (72 * d).toInt()))
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((10 * d).toInt(), 0, (10 * d).toInt(), 0) }
+        col.addView(TextView(this).apply { text = getString(nameRes); textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFF263238.toInt()) })
+        col.addView(TextView(this).apply {
+            textSize = 12.5f; setTextColor(0xFF607D8B.toInt())
+            text = when {
+                owned && on -> getString(R.string.garage_bike_riding)
+                owned -> getString(R.string.garage_bike_owned)
+                check == BuyCheck.NOT_ENOUGH -> getString(R.string.garage_missing, price - p.balance)
+                else -> getString(R.string.garage_price, price)
+            }
+        })
+        row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val btn = MaterialButton(this).apply { textSize = 13f }
+        when {
+            owned && on -> { btn.text = getString(R.string.garage_bike_off_btn); btn.setOnClickListener { setBikeOn(kind, false) } }
+            owned -> { btn.text = getString(R.string.garage_bike_ride_btn); btn.setOnClickListener { setBikeOn(kind, true) } }
+            check == BuyCheck.OK -> { btn.text = getString(R.string.garage_buy, price); btn.setOnClickListener { confirmBuyBike(id, kind, nameRes, price) } }
+            else -> { btn.text = getString(R.string.garage_buy, price); btn.isEnabled = false }
+        }
+        row.addView(btn, LinearLayout.LayoutParams((104 * d).toInt(), (52 * d).toInt()))
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, (8 * d).toInt()) }
+        wrap.addView(row)
+        return wrap
+    }
+
+    private fun setBikeOn(kind: BikeKind, on: Boolean) {
+        if (kind == BikeKind.THIEF) app.settings.thiefBikeOn = on else app.settings.policeBikeOn = on
+        render()
+    }
+
+    private fun confirmBuyBike(id: String, kind: BikeKind, nameRes: Int, price: Int) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.garage_buy_title)
+            .setMessage(getString(R.string.garage_buy_msg, getString(nameRes), price))
+            .setPositiveButton(R.string.garage_buy_yes) { _, _ ->
+                if (app.progress.buyVehicle(id) == BuyCheck.OK) {
+                    if (kind == BikeKind.THIEF) app.settings.thiefBikeOn = true else app.settings.policeBikeOn = true
+                    app.sync.syncNow()
+                    Toast.makeText(this, getString(R.string.garage_bought_toast, getString(nameRes)), Toast.LENGTH_LONG).show()
+                } else Toast.makeText(this, R.string.garage_buy_failed, Toast.LENGTH_SHORT).show()
+                render()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun card(spec: VehicleSpec, p: Progress, equipped: String, d: Float): View {

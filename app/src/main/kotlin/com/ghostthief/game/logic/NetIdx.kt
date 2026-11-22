@@ -23,5 +23,9 @@ object NetIdx {
     const val I_SCORE_POLICE = 13; const val I_SCORE_THIEF = 14
     const val I_POLICE_ACTIVE = 15; const val I_TWO_PLAYER = 16
     const val I_HIDE_READY = 17; const val I_JAIL_REMAINING_MS = 18; const val I_JAIL_ACTIVE = 19
-    const val I_COUNT = 20
+    // دراجتا الحرامي والشرطي (أُضيفتا لاحقاً): الاستقبال يقبل لقطة أقصر منها (مضيف أقدم) فيفترضهما false
+    const val I_THIEF_BIKE = 20; const val I_POLICE_BIKE = 21
+    /** أقل طول مقبول للمصفوفة الصحيحة عند الاستقبال (قبل إضافة الدراجات). */
+    const val I_REQUIRED = 20
+    const val I_COUNT = 22
 }

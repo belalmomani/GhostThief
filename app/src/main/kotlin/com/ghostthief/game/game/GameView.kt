@@ -269,6 +269,52 @@ class GameView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     }
 
     private fun thiefRadius() = engine?.thiefRadius ?: 60f
+
+    // دراجتا الحرامي والشرطي: حالة الدوران محلية لكل عرض (تُحسب من المسافة المقطوعة فعلاً فتعمل عند الضيف أيضاً)
+    private val thiefBikeAnim = com.ghostthief.game.logic.BikeAnim()
+    private val policeBikeAnim = com.ghostthief.game.logic.BikeAnim()
+    private fun bikeMaxJump() = 0.3f * minOf(width, height).toFloat()
+
+    /** حالات الحرامي التي يظهر فيها على الدراجة (غير ذلك: ينزل منها كالاختباء والانحناء للسرقة والقبض). */
+    private fun thiefRidesIn(s: ThiefState) = when (s) {
+        ThiefState.RUN, ThiefState.FLEE, ThiefState.HEIST_GO, ThiefState.CARRY, ThiefState.ESCAPING,
+        ThiefState.STAND, ThiefState.LOOK, ThiefState.SURPRISED, ThiefState.SNEAK -> true
+        else -> false
+    }
+
+    private fun drawThiefOnBike(c: Canvas, e: GameEngine, sp: Sprites) {
+        val b = e.brain
+        val standH = thiefStandDrawnH(sp)
+        val r = com.ghostthief.game.logic.BikeTuning.THIEF_WHEEL_RATIO * standH * b.scale
+        thiefBikeAnim.update(b.x, b.y, b.facing, r, bikeMaxJump())
+        val bodyScale = engineThiefHeight() / sp.refHeight * b.scale
+        val lean = 6f + (if (thiefBikeAnim.moving) 8f else 0f)
+        BikeRenderer.draw(
+            c, BikeKind.THIEF, sp.stand, BikeRenderer.THIEF_HIP, BikeRenderer.THIEF_CLIP, bodyScale,
+            b.x, b.y + standH / 2f, r, b.facing < 0, thiefBikeAnim, lean, 0f
+        )
+        val flip = b.facing < 0
+        when (b.state) {
+            ThiefState.SNEAK, ThiefState.LOOK ->
+                drawFx(c, sp.question, b.x + (if (flip) -1 else 1) * thiefRadius() * 0.9f, b.y - thiefRadius() * 1.9f, thiefRadius() * 0.9f, 0f, 1f)
+            ThiefState.SURPRISED ->
+                drawFx(c, sp.stars, b.x, b.y - thiefRadius() * 1.5f, thiefRadius() * 1.5f, b.stateTime * 420f, 1f)
+            else -> {}
+        }
+    }
+
+    private fun drawOfficerOnBike(c: Canvas, sq: com.ghostthief.game.logic.PoliceSquad, sp: Sprites) {
+        val standH = thiefStandDrawnH(sp)
+        val groundY = sq.oy + standH / 2f                            // نفس خط أرض الحرامي
+        val r = com.ghostthief.game.logic.BikeTuning.POLICE_WHEEL_RATIO * standH * sq.officerScale
+        policeBikeAnim.update(sq.ox, sq.oy, sq.ofacing, r, bikeMaxJump())
+        val bodyScale = (OFFICER_HEIGHT_RATIO * standH) / POLICE_CONTENT_H * sq.officerScale
+        val lean = 6f + (if (policeBikeAnim.moving) 8f else 0f)
+        BikeRenderer.draw(
+            c, BikeKind.POLICE, sp.policeStand, BikeRenderer.POLICE_HIP, BikeRenderer.POLICE_CLIP, bodyScale,
+            sq.ox, groundY, r, sq.ofacing < 0, policeBikeAnim, lean, sq.lightsClock
+        )
+    }
     private fun engineThiefHeight() = thiefRadius() * 2.3f
 
     private fun drawSprite(c: Canvas, b: Bitmap, cx: Float, cy: Float, scale: Float, flip: Boolean, alpha: Float) {
@@ -284,6 +330,7 @@ class GameView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
 
     private fun drawThief(c: Canvas, e: GameEngine, sp: Sprites) {
         val b = e.brain
+        if (e.thiefBike && thiefRidesIn(b.state)) { drawThiefOnBike(c, e, sp); return }
         val flip = b.facing < 0
         val x = b.x; val y = b.y
         when (b.state) {
@@ -479,6 +526,7 @@ class GameView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
     }
 
     private fun drawOfficer(c: Canvas, sq: com.ghostthief.game.logic.PoliceSquad, sp: Sprites) {
+        if (engine?.policeBike == true) { drawOfficerOnBike(c, sq, sp); return }
         // سرعة عالية = ركض، بطيئة (قرب الهدف) = مشي، ثابت = وقوف
         val frame = when {
             !sq.moving -> sp.policeStand
