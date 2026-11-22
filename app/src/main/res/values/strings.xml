@@ -236,6 +236,8 @@
     <string name="qr_scan_btn">امسح رمز QR</string>
     <string name="qr_invalid">هذا الرمز ليس رمز غرفة للعبة، أو ليس على شبكة محلية.</string>
     <string name="qr_scan_failed">تعذّر فتح الماسح. استخدم الواي فاي مع الإدخال اليدوي.</string>
+    <string name="garage_vehicles_title">سيارات ومركبات الشرطة</string>
+    <string name="garage_version_fmt">إصدار اللعبة: %1$s</string>
     <string name="garage_bikes_title">الدراجات</string>
     <string name="garage_bikes_hint">دراجة للشرطي ودراجة للحرامي: عجلاتها تدور وأسرع من المشي، لكنها غالية وتحتاج لعباً طويلاً. بعد الشراء اضغط «اركب» أو «انزل» متى شئت.</string>
     <string name="bike_police_name">دراجة الشرطي</string>

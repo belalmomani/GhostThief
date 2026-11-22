@@ -56,6 +56,10 @@ class GarageActivity : BaseActivity() {
         header = TextView(this).apply { textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFF37474F.toInt()); setPadding(0, (4 * d).toInt(), 0, (2 * d).toInt()) }
         root.addView(header)
         root.addView(TextView(this).apply {
+            text = getString(R.string.garage_version_fmt, com.ghostthief.game.BuildConfig.VERSION_NAME)
+            textSize = 11f; setTextColor(0xFF90A4AE.toInt())
+        })
+        root.addView(TextView(this).apply {
             text = getString(R.string.garage_how); textSize = 12.5f; setTextColor(0xFF607D8B.toInt()); setPadding(0, 0, 0, (8 * d).toInt())
         })
         adSlot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -95,8 +99,12 @@ class GarageActivity : BaseActivity() {
 
         list.removeAllViews()
         val equipped = Vehicles.effective(s.vehicleId, p).id
+        bikeSection(p, d) // الدراجات أولاً حتى لا تضيع أسفل قائمة السيارات الطويلة
+        list.addView(TextView(this).apply {
+            text = getString(R.string.garage_vehicles_title); textSize = 20f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF0D47A1.toInt()); setPadding(0, (14 * d).toInt(), 0, (8 * d).toInt())
+        })
         for (spec in Vehicles.all) list.addView(card(spec, p, equipped, d))
-        bikeSection(p, d)
     }
 
     // ---- الدراجات: دراجة للشرطي ودراجة للحرامي (غاليتان قليلاً)، تُشتريان ثم تُركبان أو تُنزَلان ----
