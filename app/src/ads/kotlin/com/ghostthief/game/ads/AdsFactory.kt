@@ -19,7 +19,7 @@ import com.startapp.sdk.adsbase.adlisteners.AdEventListener
 /** نكهة ads: تكامل Start.io. معرّف الاختبار الرسمي يُستخدم إذا لم تضبط STARTIO_APP_ID. */
 object AdsFactory {
     fun create(context: Context, settings: Settings): AdsController =
-        SafeAdsController(StartIoAds(context.applicationContext, settings, AdPolicy()))
+        SafeAdsController(StartIoAds(context.applicationContext, settings, AdPolicy(minIntervalMs = AdPolicy.MIN_GAP_MS, settings = settings, maxPerDay = AdPolicy.MAX_PER_DAY)))
 }
 
 private const val DEMO_APP_ID = "205489527" // معرّف الاختبار المنشور في مستودع Start.io التجريبي الرسمي
@@ -36,7 +36,7 @@ private class StartIoAds(
     @Volatile private var interstitialLoaded = false
     private var banner: Banner? = null
 
-    private fun useTestAds() = BuildConfig.STARTIO_APP_ID.isBlank() || BuildConfig.DEBUG
+    private fun useTestAds() = BuildConfig.STARTIO_APP_ID.isBlank() || BuildConfig.STARTIO_TEST_ADS
 
     override fun init(activity: Activity) {
         if (!settings.adsEnabled || sdkReady) return

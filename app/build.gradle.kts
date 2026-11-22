@@ -48,6 +48,7 @@ android {
             versionCode = buildMinutes * 10
             buildConfigField("boolean", "ADS_ENABLED", "false")
             buildConfigField("String", "STARTIO_APP_ID", "\"\"")
+            buildConfigField("boolean", "STARTIO_TEST_ADS", "true")
         }
         // نسخة تجريبية مع Start.io (وضع child-directed مفعّل في الـ manifest الخاص بها)
         create("ads") {
@@ -56,6 +57,9 @@ android {
             buildConfigField("boolean", "ADS_ENABLED", "true")
             val appId = (project.findProperty("STARTIO_APP_ID") as String?) ?: ""
             buildConfigField("String", "STARTIO_APP_ID", "\"$appId\"")
+            // إعلانات تجريبية افتراضياً (آمن أثناء التطوير). للإعلانات الحقيقية ضع STARTIO_TEST_ADS=false في gradle.properties
+            val testAds = (project.findProperty("STARTIO_TEST_ADS") as String?)?.toBooleanStrictOrNull() ?: true
+            buildConfigField("boolean", "STARTIO_TEST_ADS", testAds.toString())
         }
     }
 

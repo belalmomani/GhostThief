@@ -2,7 +2,9 @@ package com.ghostthief.game.ads
 
 import android.app.Activity
 import android.view.ViewGroup
+import com.ghostthief.game.data.Settings
 import com.ghostthief.game.logic.Clock
+import com.ghostthief.game.logic.RewardPolicy
 
 interface AdsController {
     /** هل هناك شبكة إعلانات مضمّنة في هذه النسخة؟ */
@@ -23,20 +25,48 @@ interface AdsController {
     fun showRewarded(activity: Activity, onReward: () -> Unit, onFail: () -> Unit) { onFail() }
 }
 
-/** سياسة ظهور الإعلان البيني: لا أثناء القبض/السجن، وبحد أدنى بين إعلانين. */
+/**
+ * سياسة ظهور الإعلان البيني: لا أثناء القبض/السجن، وبفاصل أدنى بين إعلانين، وبحد أقصى يومي ([maxPerDay]).
+ * إن مُرّرت [settings] يُحفظ العدّاد ووقت آخر إعلان فلا يتصفّر بإعادة تشغيل التطبيق (إعلانات المكافأة لها حدّها الخاص).
+ */
 class AdPolicy(
     private val clock: Clock = Clock.System,
-    private val minIntervalMs: Long = 3 * 60_000L
+    private val minIntervalMs: Long = 3 * 60_000L,
+    private val settings: Settings? = null,
+    private val maxPerDay: Int = Int.MAX_VALUE
 ) {
     private var lastShownAt = 0L
 
-    fun canShowInterstitial(adsEnabled: Boolean, adReady: Boolean, gameBusy: Boolean): Boolean {
-        if (!adsEnabled || !adReady || gameBusy) return false
-        val now = clock.nowMillis()
-        return lastShownAt == 0L || now - lastShownAt >= minIntervalMs
+    /** عدد الإعلانات البينية التي ظهرت اليوم. */
+    fun shownToday(): Int {
+        val s = settings ?: return 0
+        return RewardPolicy.countToday(clock.nowMillis(), s.interstitialDay, s.interstitialCount)
     }
 
-    fun markShown() { lastShownAt = clock.nowMillis() }
+    fun canShowInterstitial(adsEnabled: Boolean, adReady: Boolean, gameBusy: Boolean): Boolean {
+        if (!adsEnabled || !adReady || gameBusy) return false
+        if (shownToday() >= maxPerDay) return false
+        val now = clock.nowMillis()
+        var last = maxOf(lastShownAt, settings?.interstitialLast ?: 0L)
+        if (last > now) last = 0L // ساعة الهاتف رجعت للوراء: لا نحجب الإعلانات إلى الأبد
+        return last == 0L || now - last >= minIntervalMs
+    }
+
+    fun markShown() {
+        val now = clock.nowMillis()
+        lastShownAt = now
+        settings?.let {
+            val count = shownToday() + 1
+            it.interstitialDay = RewardPolicy.dayOf(now); it.interstitialCount = count; it.interstitialLast = now
+        }
+    }
+
+    companion object {
+        /** ثلاثة إعلانات بينية يومياً بحد أقصى (غير إعلانات المكافأة في المرآب). */
+        const val MAX_PER_DAY = 3
+        /** فاصل 45 دقيقة على الأقل بين إعلانين ليتوزّعا على اليوم. */
+        const val MIN_GAP_MS = 45 * 60_000L
+    }
 }
 
 /** غلاف يمنع أي خطأ في SDK الإعلانات من تعطيل اللعبة، ويوقف الإعلانات بعد إخفاقات متكررة. */

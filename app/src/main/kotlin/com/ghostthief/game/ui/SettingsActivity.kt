@@ -160,8 +160,8 @@ class SettingsActivity : BaseActivity() {
         col.addView(TextView(this).apply { text = getString(R.string.s_float_hint); textSize = 13f; setTextColor(0xFF546E7A.toInt()) })
 
         val adsAvail = app.ads.available
-        toggle(R.string.s_ads, s.adsEnabled && adsAvail, adsAvail) { s.adsEnabled = it }
-        if (!adsAvail) col.addView(TextView(this).apply { text = getString(R.string.s_ads_unavailable); textSize = 13f })
+        label(R.string.s_ads)
+        col.addView(TextView(this).apply { text = getString(if (adsAvail) R.string.s_ads_always else R.string.s_ads_unavailable); textSize = 13f })
 
         // قفل الأهل
         label(R.string.s_parent)

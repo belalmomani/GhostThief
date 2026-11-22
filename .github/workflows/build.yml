@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    name: Tests + Debug APK (noads)
+    name: Tests + APK مع الإعلانات
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,15 +54,16 @@ jobs:
         env: { KEYSTORE_PASSWORD: "${{ secrets.KEYSTORE_PASSWORD }}", KEY_ALIAS: "${{ secrets.KEY_ALIAS }}", KEY_PASSWORD: "${{ secrets.KEY_PASSWORD }}" }
         run: gradle --no-daemon testNoadsDebugUnitTest
 
-      - name: Build debug APK
+      # الملف الأساسي للتثبيت: نسخة الإعلانات (الإعلانات إجبارية). إن فشل بناؤها يظهر الفشل هنا بدل أن يختفي الملف.
+      - name: Build APK with ads
         env: { KEYSTORE_PASSWORD: "${{ secrets.KEYSTORE_PASSWORD }}", KEY_ALIAS: "${{ secrets.KEY_ALIAS }}", KEY_PASSWORD: "${{ secrets.KEY_PASSWORD }}" }
-        run: gradle --no-daemon assembleNoadsDebug
+        run: gradle --no-daemon assembleAdsDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: GhostThief-NOADS-v${{ github.run_number }}
-          path: app/build/outputs/apk/noads/debug/*.apk
+          name: GhostThief-WITH-ADS-v${{ github.run_number }}
+          path: app/build/outputs/apk/ads/debug/*.apk
           if-no-files-found: error
 
       # نسخة release موقّعة + AAB لـ Google Play (فقط إن أضفتَ مفتاح التوقيع؛ لا تُفشل البناء الأساسي)
@@ -88,28 +89,4 @@ jobs:
         with:
           name: test-reports
           path: app/build/reports/tests/
-          if-no-files-found: ignore
-
-  build-ads:
-    name: APK with Start.io ads
-    runs-on: ubuntu-latest
-    continue-on-error: true   # لا يُفشل المشروع إن تغيّر SDK الإعلانات
-    steps:
-      - uses: actions/checkout@v4
-
-      # رقم إصدار يزيد دائماً (وقت آخر commit) فيُقبل كتحديث حتى لو أنشأتَ مستودعاً جديداً
-      - name: Build number from commit time
-        run: echo "GT_BUILD_MINUTES=$(( ($(git log -1 --format=%ct) - 1767225600) / 60 ))" >> "$GITHUB_ENV"
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.11.1
-      - run: gradle --no-daemon assembleAdsDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GhostThief-WITH-ADS-v${{ github.run_number }}
-          path: app/build/outputs/apk/ads/debug/*.apk
           if-no-files-found: ignore

@@ -47,10 +47,19 @@ class Settings(private val kv: KeyValueStore) {
         get() = kv.getBoolean("cloud_sync_enabled", BuildConfig.FIREBASE_CONFIGURED)
         set(v) = kv.put("cloud_sync_enabled", v)
 
-    /** مفعّلة افتراضياً في نكهة ads فقط (نكهة noads لا تحتوي إعلانات). */
-    var adsEnabled: Boolean
-        get() = kv.getBoolean("ads_enabled", BuildConfig.ADS_ENABLED)
-        set(v) = kv.put("ads_enabled", v)
+    /** الإعلانات إجبارية في نكهة ads (لا خيار للمستخدم لإيقافها)، وغير موجودة أصلاً في نكهة noads. */
+    val adsEnabled: Boolean get() = BuildConfig.ADS_ENABLED
+
+    /** سجل الإعلانات البينية (تُحفظ فلا تُصفَّر بإعادة تشغيل التطبيق): يوم آخر إعلان، وعددها فيه، ووقت آخر إعلان. */
+    var interstitialDay: Long
+        get() = kv.getLong("inter_day", 0L)
+        set(v) = kv.put("inter_day", v)
+    var interstitialCount: Int
+        get() = kv.getInt("inter_count", 0)
+        set(v) = kv.put("inter_count", v)
+    var interstitialLast: Long
+        get() = kv.getLong("inter_last", 0L)
+        set(v) = kv.put("inter_last", v)
 
     /** موضع السجن المخصص (من 0 إلى 1000 نسبةً لمساحة الساحة). -1 = استخدم الزاوية المختارة. */
     var jailPosX: Int
