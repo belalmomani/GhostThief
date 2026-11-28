@@ -32,7 +32,7 @@ android {
     defaultConfig {
         applicationId = "com.ghostthief.game"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 36
         versionCode = buildMinutes * 10
         versionName = "0.3.$runNumber"
         buildConfigField("boolean", "FIREBASE_CONFIGURED", hasFirebase.toString())
@@ -42,24 +42,24 @@ android {
 
     flavorDimensions += "ads"
     productFlavors {
-        // النسخة الافتراضية: بلا إعلانات ولا أي SDK إعلاني (الأنسب لألعاب الأطفال)
+        // بلا إعلانات ولا أي SDK إعلاني (تُبنى كـ release فقط عند الحاجة)
         create("noads") {
             dimension = "ads"
             versionCode = buildMinutes * 10
             buildConfigField("boolean", "ADS_ENABLED", "false")
-            buildConfigField("String", "STARTIO_APP_ID", "\"\"")
-            buildConfigField("boolean", "STARTIO_TEST_ADS", "true")
         }
-        // نسخة تجريبية مع Start.io (وضع child-directed مفعّل في الـ manifest الخاص بها)
+        // النسخة الأساسية: إعلانات Google AdMob (شبكة معتمدة لبرنامج Families) بمعاملة child-directed
         create("ads") {
             dimension = "ads"
             versionCode = buildMinutes * 10 + 1
             buildConfigField("boolean", "ADS_ENABLED", "true")
-            val appId = (project.findProperty("STARTIO_APP_ID") as String?) ?: ""
-            buildConfigField("String", "STARTIO_APP_ID", "\"$appId\"")
-            // إعلانات تجريبية افتراضياً (آمن أثناء التطوير). للإعلانات الحقيقية ضع STARTIO_TEST_ADS=false في gradle.properties
-            val testAds = (project.findProperty("STARTIO_TEST_ADS") as String?)?.toBooleanStrictOrNull() ?: true
-            buildConfigField("boolean", "STARTIO_TEST_ADS", testAds.toString())
+            // الافتراضي: معرّفات الاختبار الرسمية من Google. ضع معرّفاتك الحقيقية في gradle.properties عند النشر.
+            fun prop(name: String, default: String) =
+                (project.findProperty(name) as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: default
+            manifestPlaceholders["admobAppId"] = prop("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713")
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"" + prop("ADMOB_BANNER_ID", "ca-app-pub-3940256099942544/9214589741") + "\"")
+            buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"" + prop("ADMOB_INTERSTITIAL_ID", "ca-app-pub-3940256099942544/1033173712") + "\"")
+            buildConfigField("String", "ADMOB_REWARDED_ID", "\"" + prop("ADMOB_REWARDED_ID", "ca-app-pub-3940256099942544/5224354917") + "\"")
         }
     }
 
@@ -118,13 +118,13 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
 
-    // Start.io — فقط في نكهة ads. الإصدار مثبّت (وليس 5.+) حتى لا يتغير مع كل بناء.
-    "adsImplementation"("com.startapp:inapp-sdk:5.3.1")
+    // Google AdMob (معتمد في Families) — فقط في نكهة ads. الإصدار مثبّت حتى لا يتغير مع كل بناء.
+    "adsImplementation"("com.google.android.gms:play-services-ads:25.5.0")
 
     testImplementation("junit:junit:4.13.2")
 }
 
-// مكتبة Start.io (أو غيرها) قد تجلب kotlin-stdlib أحدث (مثل 2.4.x) من مترجم Kotlin 1.9.24 فيفشل البناء
+// بعض المكتبات قد تجلب kotlin-stdlib أحدث (مثل 2.4.x) من مترجم Kotlin 1.9.24 فيفشل البناء
 // بخطأ "compiled with an incompatible version of Kotlin". نثبّت stdlib على إصدار المترجم نفسه.
 configurations.all {
     resolutionStrategy.eachDependency {

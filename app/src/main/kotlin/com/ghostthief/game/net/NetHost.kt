@@ -9,7 +9,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.security.SecureRandom
 
-/** المصافحة المشتركة بين كل القنوات (واي فاي، QR، بلوتوث): الإصدار + رقم البناء + الرمز. */
+/** المصافحة المشتركة بين كل القنوات (واي فاي وQR): الإصدار + رقم البناء + الرمز. */
 object Handshake {
     enum class Result { OK, BAD_CODE, REJECTED }
 

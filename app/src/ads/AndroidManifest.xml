@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- لعبة موجهة للأطفال: لا نطلب معرّف الإعلانات (AD_ID) أبداً (سياسة Families) -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+
     <application>
-        <!-- لعبة موجهة للأطفال: تفعيل وضع child-directed في Start.io (حسب وثائقهم) -->
+        <!-- معرّف تطبيق AdMob (من gradle.properties؛ الافتراضي معرّف الاختبار الرسمي من Google) -->
         <meta-data
-            android:name="com.startapp.sdk.CHILD_DIRECTED"
-            android:value="true" />
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
     </application>
 </manifest>

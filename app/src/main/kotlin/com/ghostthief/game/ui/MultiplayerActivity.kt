@@ -1,15 +1,7 @@
 package com.ghostthief.game.ui
 
-import android.Manifest
-import android.annotation.SuppressLint
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothManager
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -21,13 +13,9 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.ContextCompat
 import com.ghostthief.game.BuildConfig
 import com.ghostthief.game.R
-import com.ghostthief.game.net.BtClient
-import com.ghostthief.game.net.BtHost
 import com.ghostthief.game.net.HostServer
 import com.ghostthief.game.net.NetClient
 import com.ghostthief.game.net.NetLink
@@ -45,40 +33,30 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 /**
- * غرفة اللعب بين هاتفين بثلاث طرق: الواي فاي (بحث تلقائي أو عنوان يدوي)، البلوتوث (الأجهزة المقترنة)،
+ * غرفة اللعب بين هاتفين بثلاث طرق: الواي فاي (بحث تلقائي أو عنوان يدوي)
  * أو رمز QR (المضيف يعرضه والضيف يمسحه فيدخل مباشرة). المضيف يختار دوره (شرطي/حرامي) والضيف يأخذ الآخر.
  * كلها بلا إنترنت ولا خادم ولا حسابات: الاتصال مباشر بين الهاتفين.
  */
 class MultiplayerActivity : BaseActivity() {
-    private enum class Mode { WIFI, BT, QR }
+    private enum class Mode { WIFI, QR }
 
     private lateinit var status: TextView
     private lateinit var roleGroup: RadioGroup
     private lateinit var panelWifi: LinearLayout
-    private lateinit var panelBt: LinearLayout
     private lateinit var panelQr: LinearLayout
     private lateinit var wifiBlock: HostBlock
-    private lateinit var btBlock: HostBlock
     private lateinit var qrBlock: HostBlock
     private lateinit var roomsBox: LinearLayout
-    private lateinit var devicesBox: LinearLayout
     private var policeId = 0
     private var d = 1f
 
     private var server: HostServer? = null
     private var broadcaster: RoomBroadcaster? = null
     private var finder: RoomFinder? = null
-    private var btServer: BtHost? = null
     private val seen = HashSet<String>()
     private var handedOff = false
     /** رقم البناء بدون خانة النكهة: هاتفان بنسختين (بإعلانات وبدونها) من نفس البناء يتوافقان. */
     private val build get() = BuildConfig.VERSION_CODE / 10
-
-    private var pendingBt: (() -> Unit)? = null
-    private val btPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val run = pendingBt; pendingBt = null
-        if (granted) run?.invoke() else status.text = getString(R.string.bt_perm_denied)
-    }
 
     /** زر «أنشئ غرفة» + معلومات الانتظار (+ صورة QR) + زر الإلغاء. */
     private inner class HostBlock(parent: LinearLayout, withImage: Boolean, onHost: () -> Unit) {
@@ -151,9 +129,9 @@ class MultiplayerActivity : BaseActivity() {
 
         // ---- اختيار طريقة الاتصال ----
         text(col, R.string.net_mode_title, 18f, 0xFF0D47A1.toInt(), true)
-        val idWifi = View.generateViewId(); val idBt = View.generateViewId(); val idQr = View.generateViewId()
+        val idWifi = View.generateViewId(); val idQr = View.generateViewId()
         val toggle = MaterialButtonToggleGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
-        for ((bid, res) in listOf(idWifi to R.string.net_mode_wifi, idBt to R.string.net_mode_bt, idQr to R.string.net_mode_qr)) {
+        for ((bid, res) in listOf(idWifi to R.string.net_mode_wifi, idQr to R.string.net_mode_qr)) {
             toggle.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                 id = bid; text = getString(res); textSize = 14f
             }, LinearLayout.LayoutParams(0, (56 * d).toInt(), 1f))
@@ -161,7 +139,7 @@ class MultiplayerActivity : BaseActivity() {
         col.addView(toggle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         fun panel() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }.also { col.addView(it) }
-        panelWifi = panel(); panelBt = panel(); panelQr = panel()
+        panelWifi = panel(); panelQr = panel()
 
         // ---- واي فاي ----
         text(panelWifi, R.string.net_host_section, 18f, 0xFF0D47A1.toInt(), true)
@@ -171,18 +149,6 @@ class MultiplayerActivity : BaseActivity() {
         roomsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         panelWifi.addView(roomsBox)
         panelWifi.addView(button(R.string.net_manual, true) { askManual() }, wide(panelWifi, 52))
-
-        // ---- بلوتوث ----
-        text(panelBt, R.string.bt_hint, 14f, 0xFF37474F.toInt())
-        panelBt.addView(button(R.string.bt_pair_btn, true) {
-            try { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) { status.text = getString(R.string.bt_unavailable) }
-        }, wide(panelBt, 52))
-        text(panelBt, R.string.net_host_section, 18f, 0xFF0D47A1.toInt(), true)
-        btBlock = HostBlock(panelBt, false) { startBtHosting() }
-        text(panelBt, R.string.net_join_section, 18f, 0xFF0D47A1.toInt(), true)
-        panelBt.addView(button(R.string.bt_show_devices, false) { showPairedDevices() }, wide(panelBt))
-        devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        panelBt.addView(devicesBox)
 
         // ---- QR ----
         text(panelQr, R.string.qr_hint, 14f, 0xFF37474F.toInt())
@@ -195,7 +161,7 @@ class MultiplayerActivity : BaseActivity() {
         col.addView(status)
 
         toggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (isChecked) setMode(when (checkedId) { idBt -> Mode.BT; idQr -> Mode.QR; else -> Mode.WIFI })
+            if (isChecked) setMode(if (checkedId == idQr) Mode.QR else Mode.WIFI)
         }
         toggle.check(idWifi)
         setMode(Mode.WIFI)
@@ -205,7 +171,6 @@ class MultiplayerActivity : BaseActivity() {
         stopAll()
         status.text = ""
         panelWifi.visibility = if (mode == Mode.WIFI) View.VISIBLE else View.GONE
-        panelBt.visibility = if (mode == Mode.BT) View.VISIBLE else View.GONE
         panelQr.visibility = if (mode == Mode.QR) View.VISIBLE else View.GONE
     }
 
@@ -236,65 +201,13 @@ class MultiplayerActivity : BaseActivity() {
         }
     }
 
-    // ---------- مضيف: بلوتوث ----------
-    private fun startBtHosting() = withBluetooth { adapter ->
-        stopAll()
-        status.text = ""
-        val role = chosenRole()
-        btServer = BtHost(
-            adapter, role, build,
-            onPacket = NetSession::onPacket, onClosed = NetSession::onClosed,
-            onGuest = { link -> runOnUiThread { handOff(link, true, role) } },
-            onError = { msg -> runOnUiThread { status.text = msg; stopAll() } }
-        ).also { it.start() }
-        btBlock.waiting(getString(R.string.bt_waiting))
-    }
-
     private fun stopAll() {
         server?.stop(); server = null
         broadcaster?.stop(); broadcaster = null
         finder?.stop(); finder = null
-        btServer?.stop(); btServer = null
-        if (!isFinishing && ::wifiBlock.isInitialized && ::btBlock.isInitialized && ::qrBlock.isInitialized) {
-            wifiBlock.idle(); btBlock.idle(); qrBlock.idle()
+        if (!isFinishing && ::wifiBlock.isInitialized && ::qrBlock.isInitialized) {
+            wifiBlock.idle(); qrBlock.idle()
         }
-    }
-
-    // ---------- بلوتوث: الصلاحيات والضيف ----------
-    @SuppressLint("MissingPermission")
-    private fun withBluetooth(block: (BluetoothAdapter) -> Unit) {
-        val adapter = getSystemService(BluetoothManager::class.java)?.adapter
-        if (adapter == null) { status.text = getString(R.string.bt_unavailable); return }
-        if (Build.VERSION.SDK_INT >= 31 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-        ) {
-            pendingBt = { withBluetooth(block) }
-            btPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
-            return
-        }
-        if (!adapter.isEnabled) { status.text = getString(R.string.bt_turn_on); return }
-        block(adapter)
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun showPairedDevices() = withBluetooth { adapter ->
-        devicesBox.removeAllViews()
-        status.text = ""
-        val devices = adapter.bondedDevices?.toList().orEmpty()
-        if (devices.isEmpty()) { status.text = getString(R.string.bt_no_paired); return@withBluetooth }
-        for (dev in devices) {
-            val name = dev.name?.takeIf { it.isNotBlank() } ?: dev.address
-            devicesBox.addView(button(R.string.net_join, true) { joinBluetooth(adapter, dev) }.apply { text = getString(R.string.bt_device_fmt, name) })
-        }
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun joinBluetooth(adapter: BluetoothAdapter, device: android.bluetooth.BluetoothDevice) {
-        status.text = getString(R.string.net_connecting)
-        Thread {
-            val r = BtClient.connect(adapter, device, build, NetSession::onPacket, NetSession::onClosed)
-            runOnUiThread { finishJoin(r) }
-        }.start()
     }
 
     // ---------- ضيف: واي فاي ----------

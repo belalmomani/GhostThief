@@ -1,2 +1,1 @@
--keep class com.startapp.** { *; }
--dontwarn com.startapp.**
+# AdMob يضيف قواعده الخاصة تلقائياً (consumer rules). لا قواعد إضافية مطلوبة حالياً.

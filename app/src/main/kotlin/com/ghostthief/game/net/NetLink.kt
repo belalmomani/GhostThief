@@ -12,7 +12,7 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * وصلة بين الهاتفين فوق أي قناة بايتات (TCP للواي فاي وQR، أو RFCOMM للبلوتوث).
+ * وصلة بين الهاتفين فوق أي قناة بايتات (TCP للواي فاي وQR).
  * خيط قراءة، وخيط إرسال واحد، وخيط «نبض» مستقل عن الشاشة: يرسل نبضاً كل ~2 ثانية ويغلق الوصلة
  * إن لم يصل أي شيء من الطرف الآخر خلال [timeoutMs] (فلا ينقطع الاتصال لمجرد أن الشاشة في الخلفية).
  */
