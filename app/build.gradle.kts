@@ -100,7 +100,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+        // مكتبة AdMob مبنية بإصدار Kotlin أحدث من مترجم المشروع (1.9.24) فيرفض قراءة ملفات metadata الخاصة بها
+        // ("Module was compiled with an incompatible version of Kotlin"). نستخدم من AdMob واجهة جافا فقط،
+        // فتخطّي فحص الإصدار آمن هنا.
+        freeCompilerArgs += listOf("-Xskip-metadata-version-check")
+    }
 
     testOptions { unitTests.isReturnDefaultValues = true }
 }
@@ -124,9 +130,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
-// بعض المكتبات قد تجلب kotlin-stdlib أحدث (مثل 2.4.x) من مترجم Kotlin 1.9.24 فيفشل البناء
-// بخطأ "compiled with an incompatible version of Kotlin". نثبّت stdlib على إصدار المترجم نفسه.
-configurations.all {
+// نثبّت stdlib على إصدار المترجم (1.9.24) في مسارات الترجمة فقط، حتى لا يقرأ المترجم stdlib أحدث منه.
+// أما وقت التشغيل (RuntimeClasspath) فنتركه يأخذ الأحدث الذي تحتاجه مكتبة AdMob، فلا يحدث NoSuchMethodError.
+configurations.matching { it.name.endsWith("CompileClasspath") }.all {
     resolutionStrategy.eachDependency {
         if (requested.group == "org.jetbrains.kotlin" && requested.name.startsWith("kotlin-stdlib")) {
             useVersion("1.9.24")
