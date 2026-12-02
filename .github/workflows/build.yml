@@ -69,19 +69,18 @@ jobs:
       # نسخة release موقّعة + AAB لـ Google Play (فقط إن أضفتَ مفتاح التوقيع؛ لا تُفشل البناء الأساسي)
       - name: Release APK + AAB (signed)
         if: env.KEYSTORE_PATH != ''
-        continue-on-error: true
         env: { KEYSTORE_PASSWORD: "${{ secrets.KEYSTORE_PASSWORD }}", KEY_ALIAS: "${{ secrets.KEY_ALIAS }}", KEY_PASSWORD: "${{ secrets.KEY_PASSWORD }}" }
-        run: gradle --no-daemon assembleNoadsRelease bundleNoadsRelease
+        run: gradle --no-daemon assembleAdsRelease bundleAdsRelease
 
       - name: Upload signed release
         if: env.KEYSTORE_PATH != ''
         uses: actions/upload-artifact@v4
         with:
-          name: GhostThief-NOADS-release-v${{ github.run_number }}
+          name: GhostThief-ADS-release-v${{ github.run_number }}
           path: |
-            app/build/outputs/apk/noads/release/*.apk
-            app/build/outputs/bundle/noadsRelease/*.aab
-          if-no-files-found: ignore
+            app/build/outputs/apk/ads/release/*.apk
+            app/build/outputs/bundle/adsRelease/*.aab
+          if-no-files-found: error
 
       - name: Upload test reports
         if: failure()

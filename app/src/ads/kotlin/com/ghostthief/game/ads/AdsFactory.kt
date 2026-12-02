@@ -26,6 +26,17 @@ import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
  * معاملة child-directed (COPPA) وأعلى تصنيف محتوى G. المعرّفات الافتراضية معرّفات اختبار Google الرسمية
  * (تُستبدل بمعرّفاتك من gradle.properties). بلا إذن AD_ID (يُحذف في manifest هذه النكهة).
  */
+/** وحدات الاختبار الرسمية من Google: تُستخدم في نسخ debug حتى لا نعرض/ننقر إعلانات حقيقية أثناء التجربة. */
+private object AdUnits {
+    private const val TEST_BANNER = "ca-app-pub-3940256099942544/9214589741"
+    private const val TEST_INTERSTITIAL = "ca-app-pub-3940256099942544/1033173712"
+    private const val TEST_REWARDED = "ca-app-pub-3940256099942544/5224354917"
+    private val useTest = BuildConfig.DEBUG && !BuildConfig.ADMOB_REAL_IN_DEBUG
+    val banner: String get() = if (useTest) TEST_BANNER else BuildConfig.ADMOB_BANNER_ID
+    val interstitial: String get() = if (useTest) TEST_INTERSTITIAL else BuildConfig.ADMOB_INTERSTITIAL_ID
+    val rewarded: String get() = if (useTest) TEST_REWARDED else BuildConfig.ADMOB_REWARDED_ID
+}
+
 object AdsFactory {
     fun create(context: Context, settings: Settings): AdsController =
         SafeAdsController(
@@ -76,7 +87,7 @@ private class AdMobAds(
         if (banner != null) return
         val view = AdView(container.context)
         view.setAdSize(AdSize.BANNER)
-        view.adUnitId = BuildConfig.ADMOB_BANNER_ID
+        view.adUnitId = AdUnits.banner
         container.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         banner = view
         view.loadAd(request())
@@ -94,7 +105,7 @@ private class AdMobAds(
     private fun loadInterstitial() {
         if (!settings.adsEnabled || !sdkReady || loadingInterstitial || interstitial != null) return
         loadingInterstitial = true
-        InterstitialAd.load(appContext, BuildConfig.ADMOB_INTERSTITIAL_ID, request(), object : InterstitialAdLoadCallback() {
+        InterstitialAd.load(appContext, AdUnits.interstitial, request(), object : InterstitialAdLoadCallback() {
             override fun onAdLoaded(ad: InterstitialAd) { interstitial = ad; loadingInterstitial = false }
             override fun onAdFailedToLoad(error: LoadAdError) { interstitial = null; loadingInterstitial = false }
         })
@@ -133,7 +144,7 @@ private class AdMobAds(
             if (ok) onReward() else onFail()
         }
         main.postDelayed({ finish(false) }, 12_000L) // مهلة التحميل
-        RewardedAd.load(activity, BuildConfig.ADMOB_REWARDED_ID, request(), object : RewardedAdLoadCallback() {
+        RewardedAd.load(activity, AdUnits.rewarded, request(), object : RewardedAdLoadCallback() {
             override fun onAdLoaded(ad: RewardedAd) {
                 if (finished) return
                 ad.fullScreenContentCallback = object : FullScreenContentCallback() {
